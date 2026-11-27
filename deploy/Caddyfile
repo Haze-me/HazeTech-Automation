@@ -1,0 +1,7 @@
+# Gets and renews the HTTPS certificate automatically.
+{$API_DOMAIN} {
+	request_body {
+		max_size 3MB
+	}
+	reverse_proxy backend:8000
+}

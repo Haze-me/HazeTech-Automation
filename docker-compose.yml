@@ -1,0 +1,48 @@
+# LOCAL development only. Optional: skip it if you use PostgreSQL in WSL.
+#   Database only:       docker compose up -d db
+#   Database + backend:  docker compose --profile app up -d --build
+# Uses port 5434 so it never collides with the PostgreSQL already on 5432.
+name: hazetech-dev
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: haze
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the .env file next to docker-compose.yml}
+      POSTGRES_DB: hazetech_db
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "haze", "-d", "hazetech_db"]
+      interval: 5s
+      retries: 20
+
+  migrate:
+    profiles: [app]
+    build: ./backend
+    command: ["alembic", "upgrade", "head"]
+    environment: &backend-env
+      DATABASE_URL: postgresql+psycopg://haze:${POSTGRES_PASSWORD}@db:5432/hazetech_db
+      SECRET_KEY: ${SECRET_KEY:-}
+      ENVIRONMENT: development
+      FRONTEND_ORIGINS: http://localhost:5173
+      COOKIE_SECURE: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    profiles: [app]
+    build: ./backend
+    environment: *backend-env
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:

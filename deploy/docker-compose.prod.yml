@@ -1,0 +1,56 @@
+# PRODUCTION backend for one Ubuntu server. See docs/DEPLOYMENT.md.
+name: hazetech-prod
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hazetech
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      POSTGRES_DB: hazetech
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "hazetech", "-d", "hazetech"]
+      interval: 10s
+      retries: 20
+
+  migrate:
+    build: ../backend
+    command: ["alembic", "upgrade", "head"]
+    env_file: backend.env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    env_file: backend.env
+    environment:
+      # Safe because the port is not published: only the proxy can reach it.
+      FORWARDED_ALLOW_IPS: "*"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?required}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
