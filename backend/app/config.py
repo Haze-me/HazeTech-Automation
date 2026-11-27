@@ -2,7 +2,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
@@ -13,6 +13,8 @@ class Settings(BaseSettings):
 
     environment: str = "development"
     database_url: str
+    # Set to false behind a transaction-mode connection pooler (some cloud databases use one).
+    database_prepared_statements: bool = True
     secret_key: str
     access_token_minutes: int = 480
     frontend_origins: str = "http://localhost:5173"
@@ -25,6 +27,15 @@ class Settings(BaseSettings):
     whatsapp_app_secret: str = ""
     whatsapp_webhook_verify_token: str = ""
     ai_api_key: str = ""
+
+    @field_validator("database_url")
+    @classmethod
+    def use_installed_driver(cls, value: str) -> str:
+        """Providers hand out postgres:// or postgresql://, so their address can be pasted as is."""
+        scheme, separator, rest = value.partition("://")
+        if separator and scheme in ("postgres", "postgresql"):
+            return f"postgresql+psycopg://{rest}"
+        return value
 
     @property
     def is_production(self) -> bool:

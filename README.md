@@ -29,25 +29,31 @@ Run these from the project folder. You need Python 3.12, Node 24 and PostgreSQL.
 
 ### 1. Database
 
-Using PostgreSQL in WSL, in a WSL window (choose your own password):
+Development uses PostgreSQL 18 **inside WSL Ubuntu**. Keep an Ubuntu window open while working
+(`wsl -d Ubuntu`); if WSL stops, so does the database.
+
+The app has its own restricted role, `hazetech_app`, which owns only `hazetech_db` and
+`hazetech_test_db`. On a new machine, create them in a WSL window:
 
 ```bash
 sudo -u postgres psql -p 5432
 ```
 ```sql
-CREATE ROLE haze LOGIN CREATEDB PASSWORD 'your-password';
-CREATE DATABASE hazetech_db OWNER haze;
-CREATE DATABASE hazetech_test_db OWNER haze;
+CREATE ROLE hazetech_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+\password hazetech_app
+CREATE DATABASE hazetech_db OWNER hazetech_app;
+CREATE DATABASE hazetech_test_db OWNER hazetech_app;
+REVOKE ALL ON DATABASE hazetech_db, hazetech_test_db FROM PUBLIC;
 ```
 
-The app does not need a superuser. If `haze` is one, remove it:
-`ALTER ROLE haze NOSUPERUSER;`
+Do not point the app at a role that other projects use.
 
-Or use Docker instead: copy `.env.example` to `.env`, set a password, run
-`docker compose up -d db`, and use port **5434** in the addresses below (create the test database
-with `docker compose exec db createdb -U haze hazetech_test_db`).
+What the restriction does not do: PostgreSQL lets any role *connect* to another database whose
+default access was never removed. `hazetech_app` was given no rights there. Blocking the
+connection itself would mean changing those databases or the server's `pg_hba.conf`.
 
-If Windows cannot connect to the WSL database, make sure WSL is running and has not gone to sleep.
+`docker-compose.yml` offers a throwaway PostgreSQL on port **5434** for someone without WSL.
+It is not the development database for this project.
 
 ### 2. Backend
 

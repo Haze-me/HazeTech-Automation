@@ -119,6 +119,13 @@ def test_production_refuses_unsafe_settings():
         Settings(database_url="postgresql://x", secret_key="short", _env_file=None)
 
 
+@pytest.mark.parametrize("scheme", ["postgres", "postgresql", "postgresql+psycopg"])
+def test_a_cloud_database_address_works_as_given(scheme):
+    rest = "app:p%40ss@db.example.com:5432/hazetech?sslmode=require"
+    settings = Settings(database_url=f"{scheme}://{rest}", secret_key="k" * 40, _env_file=None)
+    assert settings.database_url == f"postgresql+psycopg://{rest}"
+
+
 def test_integration_status_never_exposes_values(client, monkeypatch):
     from app.config import get_settings
     monkeypatch.setattr(get_settings(), "whatsapp_access_token", "SUPER-SECRET-VALUE")

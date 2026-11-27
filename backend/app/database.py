@@ -19,7 +19,8 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING)
 
 
-engine = create_engine(get_settings().database_url, pool_pre_ping=True)
+_connect_args = {} if get_settings().database_prepared_statements else {"prepare_threshold": None}
+engine = create_engine(get_settings().database_url, pool_pre_ping=True, connect_args=_connect_args)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 

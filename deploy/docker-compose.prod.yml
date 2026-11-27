@@ -2,12 +2,16 @@
 name: hazetech-prod
 
 services:
+  # Only for a database on this same server:  --profile selfhost-db
+  # With a cloud database, leave the profile off and set DATABASE_URL in backend.env.
   db:
+    profiles: [selfhost-db]
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: hazetech
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      # PostgreSQL refuses to start if this is empty.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       POSTGRES_DB: hazetech
     volumes:
       - pgdata:/var/lib/postgresql
@@ -23,6 +27,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
+        required: false
 
   backend:
     build: ../backend

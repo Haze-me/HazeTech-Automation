@@ -5,7 +5,7 @@ on a server, and the Docker image has not yet been built.
 
 ```
 app.hazetech.online  ->  Vercel (frontend)
-api.hazetech.online  ->  Ubuntu server: Caddy (HTTPS) -> FastAPI -> PostgreSQL
+api.hazetech.online  ->  Ubuntu server: Caddy (HTTPS) -> FastAPI -> cloud PostgreSQL
 ```
 
 Both names are under `hazetech.online`, so the login cookie counts as same-site. A default
@@ -15,9 +15,11 @@ Both names are under `hazetech.online`, so the login cookie counts as same-site.
 
 - **Use a separate server** from the giveaway app. Its k3s already uses ports 80 and 443.
 - Approve **Caddy** as the HTTPS proxy (`deploy/Caddyfile`), or ask for another.
-- Decide on database hosting. This setup runs PostgreSQL on the same server. For a managed
-  database, remove the `db` service and `depends_on` for it, and point `DATABASE_URL` at the
-  provider with `?sslmode=require`.
+- Choose the cloud database now (it is deliberately not chosen during development). Set
+  `DATABASE_URL` in `backend.env` to the provider's direct connection address with
+  `?sslmode=require`, and use a PostgreSQL version close to development (18). Create a database
+  user that owns only this database. No file changes are needed. To run PostgreSQL on the
+  server instead, add `--profile selfhost-db` to every `docker compose` command below.
 
 ## 1. DNS
 
@@ -70,6 +72,9 @@ change it in that file's `connect-src` too.
 - Add a test lead, restart the server, and confirm it is still there. Then erase it.
 
 ## Backups (set up before storing real data)
+
+With a cloud database, turn on the provider's automatic backups and practise a restore.
+The commands below are only for the self-hosted option (add `--profile selfhost-db`).
 
 ```bash
 cd hazetech-automation/deploy
